@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 
 import com.github.avor42.saga.orchestrator.machine.StepMachine;
 import com.github.avor42.saga.orchestrator.service.SagaService;
-import com.github.avor42.saga.orchestrator.step.SagaStepActionProvidersRegistry;
+import com.github.avor42.saga.orchestrator.step.SagaStepProducerProvidersRegistry;
 
 /**
  * @author Voronkov A
@@ -20,7 +20,7 @@ public class SagaEngineBuilder<ID, S> {
     }
 
     public static <_ID, _S> SagaEngineBuilder<_ID, _S> builder(String sagaName, StepMachine<_S> stepMachine, SagaService<_ID, _S> sagaService,
-            SagaStepActionProvidersRegistry<_ID, _S> sagaStepActionProvidersRegistry) {
+            SagaStepProducerProvidersRegistry<_ID, _S> sagaStepProducerProvidersRegistry) {
         isNotNull(sagaName, "sagaName must not be null");
         if (sagaName.isBlank()) {
             throw new IllegalArgumentException("sagaName must not be blank");
@@ -28,28 +28,28 @@ public class SagaEngineBuilder<ID, S> {
 
         isNotNull(stepMachine, "stepMachine must not be null");
         isNotNull(sagaService, "sagaService must not be null");
-        isNotNull(sagaStepActionProvidersRegistry, "sagaStepActionProvidersRegistry must not be null");
-        return new SagaEngineBuilder<>(sagaName, stepMachine, sagaService, sagaStepActionProvidersRegistry);
+        isNotNull(sagaStepProducerProvidersRegistry, "sagaStepActionProvidersRegistry must not be null");
+        return new SagaEngineBuilder<>(sagaName, stepMachine, sagaService, sagaStepProducerProvidersRegistry);
     }
 
     private final String sagaName;
     private final StepMachine<S> stepMachine;
     private final SagaService<ID, S> sagaService;
-    private final SagaStepActionProvidersRegistry<ID, S> sagaStepActionProvidersRegistry;
+    private final SagaStepProducerProvidersRegistry<ID, S> sagaStepProducerProvidersRegistry;
     private Consumer<ID> sagaCompletedHandler;
     private Consumer<ID> sagaCompensationCompletedHandler;
     private BiConsumer<ID, S> compensationFailureHandler;
 
     private SagaEngineBuilder(String sagaName, StepMachine<S> stepMachine, SagaService<ID, S> sagaService,
-            SagaStepActionProvidersRegistry<ID, S> sagaStepActionProvidersRegistry) {
+            SagaStepProducerProvidersRegistry<ID, S> sagaStepProducerProvidersRegistry) {
         this.sagaName = sagaName;
         this.stepMachine = stepMachine;
         this.sagaService = sagaService;
-        this.sagaStepActionProvidersRegistry = sagaStepActionProvidersRegistry;
+        this.sagaStepProducerProvidersRegistry = sagaStepProducerProvidersRegistry;
     }
 
     public SagaEngine<ID, S> build() {
-        SagaEngine<ID, S> sagaEngine = new SagaEngine<>(sagaName, stepMachine, sagaService, sagaStepActionProvidersRegistry);
+        SagaEngine<ID, S> sagaEngine = new SagaEngine<>(sagaName, stepMachine, sagaService, sagaStepProducerProvidersRegistry);
         if (sagaCompletedHandler != null) {
             sagaEngine.setSagaCompletedHandler(sagaCompletedHandler);
         }

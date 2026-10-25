@@ -13,7 +13,7 @@ import com.github.avor42.saga.orchestrator.model.enums.SagaStatus;
 import com.github.avor42.saga.orchestrator.model.enums.SagaStepActionStatus;
 import com.github.avor42.saga.orchestrator.model.enums.SagaStepActionType;
 import com.github.avor42.saga.orchestrator.service.SagaService;
-import com.github.avor42.saga.orchestrator.step.SagaStepActionProvidersRegistry;
+import com.github.avor42.saga.orchestrator.step.SagaStepProducerProvidersRegistry;
 
 import lombok.Getter;
 
@@ -27,7 +27,7 @@ public class SagaEngine<ID, S> {
     private final String sagaName;
     private final StepMachine<S> stepMachine;
     private final SagaService<ID, S> sagaService;
-    private final SagaStepActionProvidersRegistry<ID, S> sagaStepActionProvidersRegistry;
+    private final SagaStepProducerProvidersRegistry<ID, S> sagaStepProducerProvidersRegistry;
 
     private final Logger log = LoggerFactory.getLogger(getClass());
 
@@ -36,11 +36,11 @@ public class SagaEngine<ID, S> {
     private BiConsumer<ID, S> compensationFailureHandler;
 
     SagaEngine(String sagaName, StepMachine<S> stepMachine, SagaService<ID, S> sagaService,
-            SagaStepActionProvidersRegistry<ID, S> sagaStepActionProvidersRegistry) {
+            SagaStepProducerProvidersRegistry<ID, S> sagaStepProducerProvidersRegistry) {
         this.sagaName = sagaName;
         this.stepMachine = stepMachine;
         this.sagaService = sagaService;
-        this.sagaStepActionProvidersRegistry = sagaStepActionProvidersRegistry;
+        this.sagaStepProducerProvidersRegistry = sagaStepProducerProvidersRegistry;
     }
 
     public void startSaga(ID sagaId) {
@@ -142,7 +142,8 @@ public class SagaEngine<ID, S> {
     private void executeStep(ID sagaId, S step) {
         sagaService.setStepAndStatus(sagaId, step, SagaStatus.IN_PROGRESS);
         try {
-            sagaStepActionProvidersRegistry.getActionProvider(step).execute(sagaId, sagaName);
+            sagaStepProducerProvidersRegistry.getStepProducerProvider(step)
+                    .produce(sagaId, sagaName, SagaStepActionType.EXECUTION);
         } catch (Exception e) {
             log.error("Error executing saga (name={}, id={}) step {}", sagaName, sagaId, step, e);
             compensatePreviousStep(sagaId, step);
@@ -176,7 +177,8 @@ public class SagaEngine<ID, S> {
 
     private void compensateStep(ID sagaId, S step) {
         try {
-            sagaStepActionProvidersRegistry.getActionProvider(step).compensate(sagaId, sagaName);
+            sagaStepProducerProvidersRegistry.getStepProducerProvider(step)
+                    .produce(sagaId, sagaName, SagaStepActionType.COMPENSATION);
         } catch (Exception e) {
             log.error("Error compensating saga (name={}, id={}) step {}", sagaName, sagaId, step, e);
             compensatePreviousStep(sagaId, step);

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.github.avor42"
-version = "2.0.0"
+version = "3.0.0-SNAPSHOT"
 
 repositories {
     mavenCentral()
@@ -50,4 +50,6 @@ dependencies {
     annotationProcessor("org.projectlombok:lombok:1.18.42")
 
     implementation("org.slf4j:slf4j-api:2.0.17")
+    api("org.apache.kafka:kafka-clients:4.4.0")
+    api("com.fasterxml.jackson.core:jackson-databind:2.22.4")
 }
