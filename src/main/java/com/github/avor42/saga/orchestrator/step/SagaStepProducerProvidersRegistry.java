@@ -8,17 +8,17 @@ import java.util.Map;
  * @author Voronkov A
  * @since 10.10.2026
  */
-public abstract class SagaStepProducerProvidersRegistry<ID, S> {
+public class SagaStepProducerProvidersRegistry<N, ID, S> {
 
-    protected final Map<S, SagaStepProducerProvider<ID, S>> stepProducerProvidersMap;
+    protected final Map<S, SagaStepProducerProvider<N, ID, S>> stepProducerProvidersMap;
 
-    public SagaStepProducerProvidersRegistry(List<SagaStepProducerProvider<ID, S>> stepProducerProviders) {
+    public SagaStepProducerProvidersRegistry(List<SagaStepProducerProvider<N, ID, S>> stepProducerProviders) {
         if (stepProducerProviders == null) {
             throw new IllegalArgumentException("stepProducerProviders must not be null");
         }
 
         stepProducerProvidersMap = new HashMap<>();
-        for (SagaStepProducerProvider<ID, S> stepProducerProvider : stepProducerProviders) {
+        for (SagaStepProducerProvider<N, ID, S> stepProducerProvider : stepProducerProviders) {
             S supportedStep = stepProducerProvider.getSupportedStep();
             if (supportedStep == null) {
                 throw new IllegalStateException("StepProducerProvider " + stepProducerProvider + " has no supported step");
@@ -32,7 +32,7 @@ public abstract class SagaStepProducerProvidersRegistry<ID, S> {
         }
     }
 
-    public SagaStepProducerProvider<ID, S> getStepProducerProvider(S step) {
+    public SagaStepProducerProvider<N, ID, S> getStepProducerProvider(S step) {
         if (!stepProducerProvidersMap.containsKey(step)) {
             throw new IllegalArgumentException(String.format("action %s not supported", step));
         }

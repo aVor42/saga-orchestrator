@@ -1,4 +1,4 @@
-package com.github.avor42.saga.orchestrator.step.kafka;
+package com.github.avor42.saga.orchestrator.kafka.serializer;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;

@@ -7,12 +7,19 @@ import com.github.avor42.saga.orchestrator.model.enums.SagaStepActionType;
  * @author Voronkov A
  * @since 25.10.2026
  */
-public interface SagaStepActionProducerProvider<ID, S> {
+public abstract class SagaStepActionProducerProvider<N, ID, S> {
 
-    S getSupportedStep();
+    public abstract N getSagaName();
 
-    SagaStepActionType getActionType();
+    public abstract S getSupportedStep();
 
-    void produce(SagaStepAction<ID, S> sagaStepAction);
+    public abstract SagaStepActionType getActionType();
+
+    public final void produce(ID sagaId) {
+        SagaStepAction<N, ID, S> sagaStepAction = new SagaStepAction<>(getSagaName(), sagaId, getSupportedStep(), getActionType());
+        produce(sagaStepAction);
+    }
+
+    protected abstract void produce(SagaStepAction<N, ID, S> sagaStepAction);
 
 }

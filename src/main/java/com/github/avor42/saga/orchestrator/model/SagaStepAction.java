@@ -6,9 +6,9 @@ import com.github.avor42.saga.orchestrator.model.enums.SagaStepActionType;
  * @author Voronkov A
  * @since 11.10.2026
  */
-public record SagaStepAction<ID, S>(
+public record SagaStepAction<N, ID, S>(
+        N sagaName,
         ID sagaId,
-        String sagaName,
         S step,
         SagaStepActionType type
 ) {

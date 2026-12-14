@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import com.github.avor42.saga.orchestrator.model.SagaStepAction;
 import com.github.avor42.saga.orchestrator.model.enums.SagaStepActionType;
 
 import lombok.Getter;
@@ -14,17 +13,17 @@ import lombok.Getter;
  * @author Voronkov A
  * @since 10.10.2026
  */
-public class SagaStepProducerProvider<ID, S> {
+public class SagaStepProducerProvider<N, ID, S> {
 
     @Getter
     private final S supportedStep;
-    private final Map<SagaStepActionType, SagaStepActionProducerProvider<ID, S>> actionProvidersMap;
+    private final Map<SagaStepActionType, SagaStepActionProducerProvider<N, ID, S>> actionProvidersMap;
 
-    public SagaStepProducerProvider(S supportedStep, List<SagaStepActionProducerProvider<ID, S>> actionProviders) {
+    public SagaStepProducerProvider(S supportedStep, List<SagaStepActionProducerProvider<N, ID, S>> actionProviders) {
         this.supportedStep = supportedStep;
 
         actionProvidersMap = new HashMap<>();
-        for (SagaStepActionProducerProvider<ID, S> actionProvider : actionProviders) {
+        for (SagaStepActionProducerProvider<N, ID, S> actionProvider : actionProviders) {
             if (!Objects.equals(getSupportedStep(), actionProvider.getSupportedStep())) {
                 throw new IllegalArgumentException("Provide action provider with unsupported step. Expected: " + getSupportedStep()
                         + ", actual: " + actionProvider.getSupportedStep());
@@ -42,13 +41,9 @@ public class SagaStepProducerProvider<ID, S> {
         }
     }
 
-    public void produce(ID sagaId, String sagaName, SagaStepActionType sagaStepActionType) {
+    public void produce(ID sagaId, SagaStepActionType sagaStepActionType) {
         if (sagaId == null) {
             throw new IllegalArgumentException("sagaId cannot be null");
-        }
-
-        if (sagaName == null || sagaName.isBlank()) {
-            throw new IllegalArgumentException("sagaName cannot be empty");
         }
 
         if (sagaStepActionType == null) {
@@ -58,8 +53,7 @@ public class SagaStepProducerProvider<ID, S> {
             throw new IllegalArgumentException("Action provider does not exist for type: " + sagaStepActionType);
         }
 
-        SagaStepAction<ID, S> sagaStepAction = new SagaStepAction<>(sagaId, sagaName, getSupportedStep(), sagaStepActionType);
-        actionProvidersMap.get(sagaStepActionType).produce(sagaStepAction);
+        actionProvidersMap.get(sagaStepActionType).produce(sagaId);
     }
 
 }

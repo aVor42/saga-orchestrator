@@ -1,46 +1,34 @@
 package com.github.avor42.saga.orchestrator.engine;
 
 import java.util.Objects;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.github.avor42.saga.orchestrator.machine.StepMachine;
+import com.github.avor42.saga.orchestrator.model.SagaEngineProperties;
 import com.github.avor42.saga.orchestrator.model.SagaStepActionReply;
 import com.github.avor42.saga.orchestrator.model.enums.SagaStatus;
 import com.github.avor42.saga.orchestrator.model.enums.SagaStepActionStatus;
 import com.github.avor42.saga.orchestrator.model.enums.SagaStepActionType;
 import com.github.avor42.saga.orchestrator.service.SagaService;
-import com.github.avor42.saga.orchestrator.step.SagaStepProducerProvidersRegistry;
-
-import lombok.Getter;
 
 /**
  * @author Voronkov A
  * @since 10.10.2026
  */
-public class SagaEngine<ID, S> {
+public class SagaEngine<N, ID, S> {
 
-    @Getter
-    private final String sagaName;
-    private final StepMachine<S> stepMachine;
-    private final SagaService<ID, S> sagaService;
-    private final SagaStepProducerProvidersRegistry<ID, S> sagaStepProducerProvidersRegistry;
+    private final SagaEngineProperties<N, ID, S> properties;
 
     private final Logger log = LoggerFactory.getLogger(getClass());
 
-    private Consumer<ID> sagaCompletedHandler;
-    private Consumer<ID> sagaCompensationCompletedHandler;
-    private BiConsumer<ID, S> compensationFailureHandler;
+    SagaEngine(SagaEngineProperties<N, ID, S> properties) {
+        this.properties = properties;
+    }
 
-    SagaEngine(String sagaName, StepMachine<S> stepMachine, SagaService<ID, S> sagaService,
-            SagaStepProducerProvidersRegistry<ID, S> sagaStepProducerProvidersRegistry) {
-        this.sagaName = sagaName;
-        this.stepMachine = stepMachine;
-        this.sagaService = sagaService;
-        this.sagaStepProducerProvidersRegistry = sagaStepProducerProvidersRegistry;
+    public N getName() {
+        return properties.name();
     }
 
     public void startSaga(ID sagaId) {
@@ -48,12 +36,12 @@ public class SagaEngine<ID, S> {
             throw new IllegalArgumentException("sagaId must not be null");
         }
 
-        S firstStep = stepMachine.getFirstStep();
+        S firstStep = properties.stepMachine().getFirstStep();
 
         executeStep(sagaId, firstStep);
     }
 
-    public void handleActionReply(SagaStepActionReply<ID, S> sagaStepActionReply) {
+    public void handleActionReply(SagaStepActionReply<N, ID, S> sagaStepActionReply) {
         if (sagaStepActionReply == null) {
             throw new IllegalArgumentException("SagaStepActionReply must not be null");
         }
@@ -77,43 +65,28 @@ public class SagaEngine<ID, S> {
         }
     }
 
-    void setSagaCompletedHandler(Consumer<ID> handler) {
-        this.sagaCompletedHandler = handler;
-    }
-
-    void setSagaCompensationCompletedHandler(Consumer<ID> handler) {
-        this.sagaCompensationCompletedHandler = handler;
-    }
-
-    void setCompensationFailureHandler(BiConsumer<ID, S> handler) {
-        this.compensationFailureHandler = handler;
-    }
-
     private void notifyCompensationCompleted(ID sagaId) {
-        if (sagaCompensationCompletedHandler != null) {
-            sagaCompensationCompletedHandler.accept(sagaId);
-        }
+        properties.sagaCompensationCompletedHandler()
+                .ifPresent(handler -> handler.accept(sagaId));
     }
 
     private void notifySagaCompleted(ID sagaId) {
-        if (sagaCompletedHandler != null) {
-            sagaCompletedHandler.accept(sagaId);
-        }
+        properties.sagaCompletedHandler()
+                .ifPresent(handler -> handler.accept(sagaId));
     }
 
     private void handleCompensationFailure(ID sagaId, S step) {
-        if (compensationFailureHandler != null) {
-            compensationFailureHandler.accept(sagaId, step);
-        }
+        properties.compensationFailureHandler()
+                .ifPresent(handler -> handler.accept(sagaId, step));
     }
 
-    private void handleExecutionReply(SagaStepActionReply<ID, S> sagaStepActionReply) {
+    private void handleExecutionReply(SagaStepActionReply<N, ID, S> sagaStepActionReply) {
         ID sagaId = sagaStepActionReply.sagaId();
         S replyStep = sagaStepActionReply.step();
-        S savedStep = sagaService.getStep(sagaStepActionReply.sagaId());
+        S savedStep = properties.sagaService().getStep(sagaStepActionReply.sagaId());
         if (!Objects.equals(replyStep, savedStep)) {
             throw new IllegalStateException(
-                    "Saga step mismatch for saga (name=" + sagaName + ", id=" + sagaId + ")"
+                    "Saga step mismatch for saga (name=" + properties.name() + ", id=" + sagaId + ")"
                             + ": saved step " + savedStep
                             + ", but received reply for step " + replyStep
             );
@@ -130,6 +103,8 @@ public class SagaEngine<ID, S> {
     }
 
     private void advanceToNextStep(ID sagaId, S step) {
+        StepMachine<S> stepMachine = properties.stepMachine();
+        SagaService<ID, S> sagaService = properties.sagaService();
         if (stepMachine.isLastStep(step)) {
             sagaService.setStepAndStatus(sagaId, step, SagaStatus.COMPLETED);
             notifySagaCompleted(sagaId);
@@ -140,17 +115,17 @@ public class SagaEngine<ID, S> {
     }
 
     private void executeStep(ID sagaId, S step) {
-        sagaService.setStepAndStatus(sagaId, step, SagaStatus.IN_PROGRESS);
+        properties.sagaService().setStepAndStatus(sagaId, step, SagaStatus.IN_PROGRESS);
         try {
-            sagaStepProducerProvidersRegistry.getStepProducerProvider(step)
-                    .produce(sagaId, sagaName, SagaStepActionType.EXECUTION);
+            properties.stepProvidersRegistry().getStepProducerProvider(step)
+                    .produce(sagaId, SagaStepActionType.EXECUTION);
         } catch (Exception e) {
-            log.error("Error executing saga (name={}, id={}) step {}", sagaName, sagaId, step, e);
+            log.error("Error executing saga (name={}, id={}) step {}", properties.name(), sagaId, step, e);
             compensatePreviousStep(sagaId, step);
         }
     }
 
-    private void handleCompensationReply(SagaStepActionReply<ID, S> sagaStepActionReply) {
+    private void handleCompensationReply(SagaStepActionReply<N, ID, S> sagaStepActionReply) {
         ID sagaId = sagaStepActionReply.sagaId();
         S step = sagaStepActionReply.step();
 
@@ -165,6 +140,8 @@ public class SagaEngine<ID, S> {
     }
 
     private void compensatePreviousStep(ID sagaId, S step) {
+        StepMachine<S> stepMachine = properties.stepMachine();
+        SagaService<ID, S> sagaService = properties.sagaService();
         if (stepMachine.isFirstStep(step)) {
             sagaService.setStatus(sagaId, SagaStatus.FAILED);
             notifyCompensationCompleted(sagaId);
@@ -177,10 +154,10 @@ public class SagaEngine<ID, S> {
 
     private void compensateStep(ID sagaId, S step) {
         try {
-            sagaStepProducerProvidersRegistry.getStepProducerProvider(step)
-                    .produce(sagaId, sagaName, SagaStepActionType.COMPENSATION);
+            properties.stepProvidersRegistry().getStepProducerProvider(step)
+                    .produce(sagaId, SagaStepActionType.COMPENSATION);
         } catch (Exception e) {
-            log.error("Error compensating saga (name={}, id={}) step {}", sagaName, sagaId, step, e);
+            log.error("Error compensating saga (name={}, id={}) step {}", properties.name(), sagaId, step, e);
             compensatePreviousStep(sagaId, step);
         }
     }
